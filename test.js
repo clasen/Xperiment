@@ -1,4 +1,5 @@
-import { expect } from 'chai';
+import assert from 'node:assert';
+import { describe, it, beforeEach, after } from 'node:test';
 import Xperiment from './index.js';
 import DeepBase from 'deepbase';
 import { resolve } from 'node:path';
@@ -6,8 +7,7 @@ import { resolve } from 'node:path';
 const databasePath = resolve(import.meta.dirname, 'db');
 const databaseOptions = { path: databasePath, name: 'xperiment' };
 
-describe('Xperiment - A/B Testing Library', function () {
-    this.timeout(5000);
+describe('Xperiment - A/B Testing Library', { timeout: 5000 }, function () {
 
     // Clear database before each test for isolation
     beforeEach(async function () {
@@ -30,15 +30,12 @@ describe('Xperiment - A/B Testing Library', function () {
         it('should require configuration before use', async function () {
             const { default: UnconfiguredXperiment } = await import(`./index.js?unconfigured=${Date.now()}`);
 
-            expect(() => UnconfiguredXperiment.db)
-                .to.throw('Xperiment must be configured with Xperiment.configure({ path }) before use');
+            assert.throws(() => UnconfiguredXperiment.db, (err) => err.message.includes('Xperiment must be configured with Xperiment.configure({ path }) before use'));
         });
 
         it('should require an absolute database path', function () {
-            expect(() => Xperiment.configure())
-                .to.throw('Xperiment.configure() requires an absolute "path" option');
-            expect(() => Xperiment.configure({ path: './db' }))
-                .to.throw('Xperiment.configure() requires an absolute "path" option');
+            assert.throws(() => Xperiment.configure(), (err) => err.message.includes('Xperiment.configure() requires an absolute "path" option'));
+            assert.throws(() => Xperiment.configure({ path: './db' }), (err) => err.message.includes('Xperiment.configure() requires an absolute "path" option'));
         });
     });
 
@@ -46,15 +43,15 @@ describe('Xperiment - A/B Testing Library', function () {
         it('should create an instance with id and custom name with cases', async function () {
             await Xperiment.define({ plot1: 50, plot2: 50 }, 'test-experiment');
             const exp = await Xperiment.get('user1', 'test-experiment');
-            expect(exp.id).to.equal('user1');
-            expect(exp.name).to.equal('test-experiment');
-            expect(exp.cases).to.deep.equal({ plot1: 50, plot2: 50 });
+            assert.strictEqual(exp.id, 'user1');
+            assert.strictEqual(exp.name, 'test-experiment');
+            assert.deepStrictEqual(exp.cases, { plot1: 50, plot2: 50 });
         });
 
         it('should create an instance with array cases (equal probability)', async function () {
             await Xperiment.define(['option1', 'option2', 'option3'], 'array-test');
             const exp = await Xperiment.get('user1', 'array-test');
-            expect(exp.cases).to.deep.equal({
+            assert.deepStrictEqual(exp.cases, {
                 option1: 1 / 3,
                 option2: 1 / 3,
                 option3: 1 / 3
@@ -65,7 +62,7 @@ describe('Xperiment - A/B Testing Library', function () {
             await Xperiment.define({ a: 50, b: 50 }, 'test');
             const exp1 = await Xperiment.get('user1', 'test');
             const exp2 = await Xperiment.get('user1', 'test');
-            expect(exp1).to.equal(exp2);
+            assert.strictEqual(exp1, exp2);
         });
 
         it('should return different instances for different id/name combinations', async function () {
@@ -76,17 +73,17 @@ describe('Xperiment - A/B Testing Library', function () {
             const exp2 = await Xperiment.get('user1', 'test2');
             const exp3 = await Xperiment.get('user2', 'test1');
 
-            expect(exp1).to.not.equal(exp2);
-            expect(exp1).to.not.equal(exp3);
-            expect(exp2).to.not.equal(exp3);
+            assert.notStrictEqual(exp1, exp2);
+            assert.notStrictEqual(exp1, exp3);
+            assert.notStrictEqual(exp2, exp3);
         });
 
         it('should throw error if experiment not defined', async function () {
             try {
                 await Xperiment.get('user1', 'undefined-experiment');
-                expect.fail('Should have thrown an error');
+                assert.fail('Should have thrown an error');
             } catch (err) {
-                expect(err.message).to.include('not found');
+                assert.ok(err.message.includes('not found'));
             }
         });
     });
@@ -97,7 +94,7 @@ describe('Xperiment - A/B Testing Library', function () {
             const exp = await Xperiment.get('user1', 'test');
             const assignedCase = await exp.case();
 
-            expect(assignedCase).to.be.oneOf(['plot1', 'plot2']);
+            assert.ok(['plot1', 'plot2'].includes(assignedCase));
         });
 
         it('should persist the assigned case', async function () {
@@ -106,7 +103,7 @@ describe('Xperiment - A/B Testing Library', function () {
             const firstCall = await exp.case();
             const secondCall = await exp.case();
 
-            expect(firstCall).to.equal(secondCall);
+            assert.strictEqual(firstCall, secondCall);
         });
 
         it('should return the same case across different instances', async function () {
@@ -117,7 +114,7 @@ describe('Xperiment - A/B Testing Library', function () {
             const exp2 = await Xperiment.get('user1', 'test-experiment');
             const case2 = await exp2.case();
 
-            expect(case1).to.equal(case2);
+            assert.strictEqual(case1, case2);
         });
 
         it('should assign different cases to different users', async function () {
@@ -131,7 +128,7 @@ describe('Xperiment - A/B Testing Library', function () {
             }
 
             // With 20 users and 50/50 probability, we should see both cases
-            expect(assignments.size).to.equal(2);
+            assert.strictEqual(assignments.size, 2);
         });
 
         it('should respect weighted probabilities', async function () {
@@ -146,8 +143,8 @@ describe('Xperiment - A/B Testing Library', function () {
             }
 
             // With 80/20 split, plot1 should appear more frequently
-            expect(results.plot1).to.be.greaterThan(results.plot2);
-            expect(results.plot1).to.be.greaterThan(50);
+            assert.ok(results.plot1 > results.plot2);
+            assert.ok(results.plot1 > 50);
         });
 
         it('should handle equal distribution with array', async function () {
@@ -162,9 +159,9 @@ describe('Xperiment - A/B Testing Library', function () {
             }
 
             // Each should get roughly 1/3 (allow variance)
-            expect(results.a).to.be.greaterThan(15);
-            expect(results.b).to.be.greaterThan(15);
-            expect(results.c).to.be.greaterThan(15);
+            assert.ok(results.a > 15);
+            assert.ok(results.b > 15);
+            assert.ok(results.c > 15);
         });
 
         it('should clear assigned case for a user with static method', async function () {
@@ -172,16 +169,16 @@ describe('Xperiment - A/B Testing Library', function () {
             const exp = await Xperiment.get('user1', 'clear-case-test');
 
             const firstCase = await exp.case();
-            expect(firstCase).to.be.oneOf(['plot1', 'plot2']);
+            assert.ok(['plot1', 'plot2'].includes(firstCase));
 
             await Xperiment.resetCase('user1', 'clear-case-test');
 
             const db = new DeepBase(databaseOptions);
             const storedCase = await db.get('clear-case-test', 'experiments', 'user1', 'case');
-            expect(storedCase).to.satisfy(val => val === undefined || val === null);
+            assert.ok((val => val === undefined || val === null)(storedCase));
 
             const reassignedCase = await exp.case();
-            expect(reassignedCase).to.be.oneOf(['plot1', 'plot2']);
+            assert.ok(['plot1', 'plot2'].includes(reassignedCase));
         });
     });
 
@@ -197,7 +194,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const hits = await db.get('test', 'experiments', 'user1', 'hits');
-            expect(hits).to.equal(3);
+            assert.strictEqual(hits, 3);
         });
 
         it('should increment hits by custom amount', async function () {
@@ -210,7 +207,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const hits = await db.get('test', 'experiments', 'user1', 'hits');
-            expect(hits).to.equal(8);
+            assert.strictEqual(hits, 8);
         });
 
         it('should increment misses by default amount (1)', async function () {
@@ -223,7 +220,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const misses = await db.get('test', 'experiments', 'user1', 'misses');
-            expect(misses).to.equal(2);
+            assert.strictEqual(misses, 2);
         });
 
         it('should increment misses by custom amount', async function () {
@@ -235,7 +232,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const misses = await db.get('test', 'experiments', 'user1', 'misses');
-            expect(misses).to.equal(10);
+            assert.strictEqual(misses, 10);
         });
 
         it('should track both hits and misses independently', async function () {
@@ -251,8 +248,8 @@ describe('Xperiment - A/B Testing Library', function () {
             const hits = await db.get('test', 'experiments', 'user1', 'hits');
             const misses = await db.get('test', 'experiments', 'user1', 'misses');
 
-            expect(hits).to.equal(4);
-            expect(misses).to.equal(2);
+            assert.strictEqual(hits, 4);
+            assert.strictEqual(misses, 2);
         });
     });
 
@@ -266,7 +263,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const score = await db.get('test', 'experiments', 'user1', 'score');
-            expect(score).to.equal(100);
+            assert.strictEqual(score, 100);
         });
 
         it('should replace score value (non-incremental)', async function () {
@@ -280,7 +277,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const score = await db.get('test', 'experiments', 'user1', 'score');
-            expect(score).to.equal(100); // Should be the last value, not cumulative
+            assert.strictEqual(score, 100); // Should be the last value, not cumulative
         });
 
         it('should add score to hits in report calculations', async function () {
@@ -295,9 +292,9 @@ describe('Xperiment - A/B Testing Library', function () {
             const report = await Xperiment.report('score-test');
 
             // totalHits should be hits + score = 5 + 10 = 15
-            expect(report.cases.plot1.totalHits).to.equal(15);
-            expect(report.cases.plot1.totalMisses).to.equal(2);
-            expect(report.cases.plot1.netScore).to.equal(13); // 15 - 2
+            assert.strictEqual(report.cases.plot1.totalHits, 15);
+            assert.strictEqual(report.cases.plot1.totalMisses, 2);
+            assert.strictEqual(report.cases.plot1.netScore, 13); // 15 - 2
         });
 
         it('should work with score only (no hits)', async function () {
@@ -309,8 +306,8 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('engagement-test');
 
-            expect(report.cases.plot1.totalHits).to.equal(145);
-            expect(report.cases.plot1.totalMisses).to.equal(0);
+            assert.strictEqual(report.cases.plot1.totalHits, 145);
+            assert.strictEqual(report.cases.plot1.totalMisses, 0);
         });
 
         it('should aggregate scores across multiple users', async function () {
@@ -331,10 +328,10 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('video-test');
 
-            expect(report.totalUsers).to.equal(3);
+            assert.strictEqual(report.totalUsers, 3);
             // Verify that scores are being aggregated
             const totalScores = Object.values(report.cases).reduce((sum, caseData) => sum + caseData.totalHits, 0);
-            expect(totalScores).to.equal(390); // 120 + 180 + 90
+            assert.strictEqual(totalScores, 390); // 120 + 180 + 90
         });
 
         it('should combine score with hits and misses', async function () {
@@ -352,13 +349,13 @@ describe('Xperiment - A/B Testing Library', function () {
             const score = await db.get('combined-test', 'experiments', 'user1', 'score');
             const misses = await db.get('combined-test', 'experiments', 'user1', 'misses');
 
-            expect(hits).to.equal(5); // 3 + 2
-            expect(score).to.equal(50);
-            expect(misses).to.equal(5);
+            assert.strictEqual(hits, 5); // 3 + 2
+            assert.strictEqual(score, 50);
+            assert.strictEqual(misses, 5);
 
             const report = await Xperiment.report('combined-test');
-            expect(report.cases.plot1.totalHits).to.equal(55); // hits + score
-            expect(report.cases.plot1.netScore).to.equal(50); // 55 - 5
+            assert.strictEqual(report.cases.plot1.totalHits, 55); // hits + score
+            assert.strictEqual(report.cases.plot1.netScore, 50); // 55 - 5
         });
 
         it('should default to 1 if no value provided', async function () {
@@ -370,7 +367,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const score = await db.get('default-test', 'experiments', 'user1', 'score');
-            expect(score).to.equal(1);
+            assert.strictEqual(score, 1);
         });
     });
 
@@ -394,7 +391,7 @@ describe('Xperiment - A/B Testing Library', function () {
             const db = new DeepBase(databaseOptions);
             const data = await db.get('test-experiment', 'experiments');
 
-            expect(data).to.satisfy(val => val === undefined || val === null);
+            assert.ok((val => val === undefined || val === null)(data));
         });
 
         it('should not affect other experiments when resetting one', async function () {
@@ -415,8 +412,8 @@ describe('Xperiment - A/B Testing Library', function () {
             const data1 = await db.get('exp1', 'experiments');
             const data2 = await db.get('exp2', 'experiments');
 
-            expect(data1).to.satisfy(val => val === undefined || val === null);
-            expect(data2).to.not.satisfy(val => val === undefined || val === null);
+            assert.ok((val => val === undefined || val === null)(data1));
+            assert.ok(!(val => val === undefined || val === null)(data2));
         });
 
         it('should clear singleton instances for reset experiment', async function () {
@@ -427,12 +424,12 @@ describe('Xperiment - A/B Testing Library', function () {
             await Xperiment.get('user2', 'test-exp');
             await Xperiment.get('user3', 'other-exp');
 
-            expect(Xperiment.instances.size).to.equal(3);
+            assert.strictEqual(Xperiment.instances.size, 3);
 
             await Xperiment.reset('test-exp');
 
-            expect(Xperiment.instances.size).to.equal(1);
-            expect(Xperiment.instances.has('user3:other-exp')).to.be.true;
+            assert.strictEqual(Xperiment.instances.size, 1);
+            assert.strictEqual(Xperiment.instances.has('user3:other-exp'), true);
         });
     });
 
@@ -440,11 +437,11 @@ describe('Xperiment - A/B Testing Library', function () {
         it('should generate report with no data', async function () {
             const report = await Xperiment.report('empty-experiment');
 
-            expect(report.experiment).to.equal('empty-experiment');
-            expect(report.totalUsers).to.equal(0);
-            expect(report.cases).to.deep.equal({});
-            expect(report.bestCase).to.be.null;
-            expect(report.effectiveness).to.equal(0);
+            assert.strictEqual(report.experiment, 'empty-experiment');
+            assert.strictEqual(report.totalUsers, 0);
+            assert.deepStrictEqual(report.cases, {});
+            assert.strictEqual(report.bestCase, null);
+            assert.strictEqual(report.effectiveness, 0);
         });
 
         it('should generate report with single user', async function () {
@@ -456,8 +453,8 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('test-exp');
 
-            expect(report.totalUsers).to.equal(1);
-            expect(report.cases).to.have.any.keys('plot1', 'plot2');
+            assert.strictEqual(report.totalUsers, 1);
+            assert.ok(['plot1', 'plot2'].some((key) => key in report.cases));
         });
 
         it('should aggregate metrics across multiple users', async function () {
@@ -481,9 +478,9 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('homepage-test');
 
-            expect(report.totalUsers).to.equal(3);
+            assert.strictEqual(report.totalUsers, 3);
             // Just verify the structure is correct
-            expect(Object.keys(report.cases).length).to.be.greaterThan(0);
+            assert.ok(Object.keys(report.cases).length > 0);
         });
 
         it('should identify the best performing case', async function () {
@@ -507,7 +504,7 @@ describe('Xperiment - A/B Testing Library', function () {
             const report = await Xperiment.report('best-test');
 
             // Should have identified a best case
-            expect(report.bestCase).to.be.oneOf(['plot1', 'plot2']);
+            assert.ok(['plot1', 'plot2'].includes(report.bestCase));
         });
 
         it('should calculate success rate correctly', async function () {
@@ -519,7 +516,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('rate-test');
 
-            expect(report.cases.plot1.successRate).to.equal(0.8);
+            assert.strictEqual(report.cases.plot1.successRate, 0.8);
         });
 
         it('should handle zero attempts gracefully', async function () {
@@ -531,9 +528,9 @@ describe('Xperiment - A/B Testing Library', function () {
             const report = await Xperiment.report('zero-test');
 
             // Users without events are not counted
-            expect(report.totalUsers).to.equal(0);
-            expect(report.effectiveness).to.equal(0);
-            expect(Object.keys(report.cases).length).to.equal(0);
+            assert.strictEqual(report.totalUsers, 0);
+            assert.strictEqual(report.effectiveness, 0);
+            assert.strictEqual(Object.keys(report.cases).length, 0);
         });
     });
 
@@ -544,7 +541,7 @@ describe('Xperiment - A/B Testing Library', function () {
             await exp.case(); // Assign case but no hits/misses
 
             const report = await Xperiment.report('no-events-test');
-            expect(report.effectiveness).to.equal(0);
+            assert.strictEqual(report.effectiveness, 0);
         });
 
         it('should return ~50% effectiveness with half recommended users', async function () {
@@ -560,7 +557,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('half-users-test');
             // halfUsers / Xperiment.RECOMMENDED_USERS = 50%
-            expect(report.effectiveness).to.equal(50);
+            assert.strictEqual(report.effectiveness, 50);
         });
 
         it('should return 100% effectiveness with recommended users or more', async function () {
@@ -575,7 +572,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('full-users-test');
             // Xperiment.RECOMMENDED_USERS / Xperiment.RECOMMENDED_USERS = 100%
-            expect(report.effectiveness).to.equal(100);
+            assert.strictEqual(report.effectiveness, 100);
         });
 
         it('should not exceed 100% effectiveness with more than recommended users', async function () {
@@ -591,7 +588,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('excess-users-test');
             // More than Xperiment.RECOMMENDED_USERS, but capped at 100%
-            expect(report.effectiveness).to.equal(100);
+            assert.strictEqual(report.effectiveness, 100);
         });
 
         it('should base effectiveness on minimum users across all cases', async function () {
@@ -615,7 +612,7 @@ describe('Xperiment - A/B Testing Library', function () {
             const report = await Xperiment.report('multi-case-test');
             // Effectiveness based on minimum users (plot2Users / Xperiment.RECOMMENDED_USERS)
             const expectedEffectiveness = Math.round((plot2Users / Xperiment.RECOMMENDED_USERS) * 100);
-            expect(report.effectiveness).to.equal(expectedEffectiveness);
+            assert.strictEqual(report.effectiveness, expectedEffectiveness);
         });
 
         it('should not count score values in effectiveness calculation', async function () {
@@ -628,7 +625,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('score-effectiveness-test');
             // Only 1 user, so effectiveness = (1/30) * 100 = 3%
-            expect(report.effectiveness).to.equal(3);
+            assert.strictEqual(report.effectiveness, 3);
         });
 
         it('should base effectiveness on user count not score magnitude', async function () {
@@ -643,7 +640,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('only-score-test');
             // 30 users, each with score = 100% effectiveness
-            expect(report.effectiveness).to.equal(100);
+            assert.strictEqual(report.effectiveness, 100);
         });
 
         it('should calculate effectiveness correctly with decimal results', async function () {
@@ -660,7 +657,7 @@ describe('Xperiment - A/B Testing Library', function () {
             const report = await Xperiment.report('decimal-test');
             // oneThirdUsers / Xperiment.RECOMMENDED_USERS = ~33.33%, should round to 33
             const expectedEffectiveness = Math.round((oneThirdUsers / Xperiment.RECOMMENDED_USERS) * 100);
-            expect(report.effectiveness).to.equal(expectedEffectiveness);
+            assert.strictEqual(report.effectiveness, expectedEffectiveness);
         });
 
         it('should return coherent effectiveness value between 0 and 100', async function () {
@@ -679,9 +676,9 @@ describe('Xperiment - A/B Testing Library', function () {
             const report = await Xperiment.report('coherence-test');
 
             // Effectiveness should always be between 0 and 100
-            expect(report.effectiveness).to.be.at.least(0);
-            expect(report.effectiveness).to.be.at.most(100);
-            expect(Number.isInteger(report.effectiveness)).to.be.true;
+            assert.ok(report.effectiveness >= 0);
+            assert.ok(report.effectiveness <= 100);
+            assert.strictEqual(Number.isInteger(report.effectiveness), true);
         });
     });
 
@@ -691,7 +688,7 @@ describe('Xperiment - A/B Testing Library', function () {
             const exp = await Xperiment.get('user1', 'sum-test');
 
             const assigned = await exp.case();
-            expect(assigned).to.be.oneOf(['plot1', 'plot2']);
+            assert.ok(['plot1', 'plot2'].includes(assigned));
         });
 
         it('should handle cases with zero probability', async function () {
@@ -704,8 +701,8 @@ describe('Xperiment - A/B Testing Library', function () {
                 results[assigned]++;
             }
 
-            expect(results.plot1).to.equal(50);
-            expect(results.plot2).to.equal(0);
+            assert.strictEqual(results.plot1, 50);
+            assert.strictEqual(results.plot2, 0);
         });
 
         it('should handle negative hit/miss amounts', async function () {
@@ -718,7 +715,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const hits = await db.get('neg-test', 'experiments', 'user1', 'hits');
-            expect(hits).to.equal(7);
+            assert.strictEqual(hits, 7);
         });
 
         it('should work with single case option', async function () {
@@ -726,7 +723,7 @@ describe('Xperiment - A/B Testing Library', function () {
             const exp = await Xperiment.get('user1', 'single-test');
             const assigned = await exp.case();
 
-            expect(assigned).to.equal('onlyOne');
+            assert.strictEqual(assigned, 'onlyOne');
         });
 
         it('should handle many concurrent operations', async function () {
@@ -747,8 +744,8 @@ describe('Xperiment - A/B Testing Library', function () {
             const hits = await db.get('concurrent-test', 'experiments', 'user1', 'hits');
             const misses = await db.get('concurrent-test', 'experiments', 'user1', 'misses');
 
-            expect(hits).to.equal(3);
-            expect(misses).to.equal(2);
+            assert.strictEqual(hits, 3);
+            assert.strictEqual(misses, 2);
         });
     });
 
@@ -776,15 +773,15 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report(experimentName);
 
-            expect(report.totalUsers).to.equal(100);
-            expect(report.cases).to.have.all.keys('red', 'blue');
-            expect(report.bestCase).to.be.oneOf(['red', 'blue']);
-            expect(report.cases.red.users + report.cases.blue.users).to.equal(100);
+            assert.strictEqual(report.totalUsers, 100);
+            assert.deepStrictEqual(Object.keys(report.cases).sort(), ['red', 'blue'].sort());
+            assert.ok(['red', 'blue'].includes(report.bestCase));
+            assert.strictEqual(report.cases.red.users + report.cases.blue.users, 100);
 
             // Clean up
             await Xperiment.reset(experimentName);
             const afterReset = await Xperiment.report(experimentName);
-            expect(afterReset.totalUsers).to.equal(0);
+            assert.strictEqual(afterReset.totalUsers, 0);
         });
     });
 
@@ -795,16 +792,16 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const threshold = await db.get('default', 'config', 'convergenceThreshold');
-            expect(threshold).to.equal(82);
+            assert.strictEqual(threshold, 82);
         });
 
         it('should update cached instances when defineConvergenceThreshold() is called', async function () {
             await Xperiment.define(['control', 'variant'], 'conv-sync-test');
             const exp = await Xperiment.get('user1', 'conv-sync-test');
-            expect(exp.convergenceThreshold).to.equal(null);
+            assert.strictEqual(exp.convergenceThreshold, null);
 
             await Xperiment.defineConvergenceThreshold(77, 'conv-sync-test');
-            expect(exp.convergenceThreshold).to.equal(77);
+            assert.strictEqual(exp.convergenceThreshold, 77);
         });
 
         it('should set convergenceThreshold in define()', async function () {
@@ -814,7 +811,7 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const db = new DeepBase(databaseOptions);
             const threshold = await db.get('conv-test-1', 'config', 'convergenceThreshold');
-            expect(threshold).to.equal(80);
+            assert.strictEqual(threshold, 80);
         });
 
         it('should load convergenceThreshold from database', async function () {
@@ -823,7 +820,7 @@ describe('Xperiment - A/B Testing Library', function () {
             });
 
             const exp = await Xperiment.get('user1', 'conv-test-2');
-            expect(exp.convergenceThreshold).to.equal(75);
+            assert.strictEqual(exp.convergenceThreshold, 75);
         });
 
         it('should accept convergenceThreshold in get() method', async function () {
@@ -834,7 +831,7 @@ describe('Xperiment - A/B Testing Library', function () {
                 convergenceThreshold: 85
             });
 
-            expect(exp.convergenceThreshold).to.equal(85);
+            assert.strictEqual(exp.convergenceThreshold, 85);
         });
 
         it('should accept convergenceThreshold in constructor', async function () {
@@ -844,7 +841,7 @@ describe('Xperiment - A/B Testing Library', function () {
                 convergenceThreshold: 90
             });
 
-            expect(exp.convergenceThreshold).to.equal(90);
+            assert.strictEqual(exp.convergenceThreshold, 90);
         });
 
         it('should include convergenceThreshold and converged in report', async function () {
@@ -854,10 +851,10 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('conv-report-test');
 
-            expect(report).to.have.property('convergenceThreshold');
-            expect(report).to.have.property('converged');
-            expect(report.convergenceThreshold).to.equal(80);
-            expect(report.converged).to.be.false; // No data yet
+            assert.ok('convergenceThreshold' in report);
+            assert.ok('converged' in report);
+            assert.strictEqual(report.convergenceThreshold, 80);
+            assert.strictEqual(report.converged, false); // No data yet
         });
 
         it('should return converged=false when effectiveness below threshold', async function () {
@@ -878,8 +875,8 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('conv-below-test');
 
-            expect(report.effectiveness).to.be.lessThan(80);
-            expect(report.converged).to.be.false;
+            assert.ok(report.effectiveness < 80);
+            assert.strictEqual(report.converged, false);
         });
 
         it('should return converged=true when effectiveness reaches threshold', async function () {
@@ -904,9 +901,9 @@ describe('Xperiment - A/B Testing Library', function () {
             const report = await Xperiment.report('conv-reached-test');
 
             // Both variants have 24 users, 24/30 = 80% effectiveness
-            expect(report.effectiveness).to.be.at.least(80);
-            expect(report.converged).to.be.true;
-            expect(report.bestCase).to.be.oneOf(['control', 'variant']);
+            assert.ok(report.effectiveness >= 80);
+            assert.strictEqual(report.converged, true);
+            assert.ok(['control', 'variant'].includes(report.bestCase));
         });
 
         it('should assign winner when convergence threshold reached', async function () {
@@ -934,21 +931,21 @@ describe('Xperiment - A/B Testing Library', function () {
 
             // Check report shows convergence
             const report = await Xperiment.report('conv-winner-test');
-            expect(report.converged).to.be.true;
-            expect(report.bestCase).to.equal('variant');
+            assert.strictEqual(report.converged, true);
+            assert.strictEqual(report.bestCase, 'variant');
 
             // New users should get the winner
             const newExp1 = await Xperiment.get('new-user-1', 'conv-winner-test');
             const case1 = await newExp1.case();
-            expect(case1).to.equal('variant');
+            assert.strictEqual(case1, 'variant');
 
             const newExp2 = await Xperiment.get('new-user-2', 'conv-winner-test');
             const case2 = await newExp2.case();
-            expect(case2).to.equal('variant');
+            assert.strictEqual(case2, 'variant');
 
             const newExp3 = await Xperiment.get('new-user-3', 'conv-winner-test');
             const case3 = await newExp3.case();
-            expect(case3).to.equal('variant');
+            assert.strictEqual(case3, 'variant');
         });
 
         it('should continue random assignment before reaching threshold', async function () {
@@ -962,7 +959,7 @@ describe('Xperiment - A/B Testing Library', function () {
             await exp1.hit(15);
 
             const report = await Xperiment.report('conv-before-test');
-            expect(report.converged).to.be.false;
+            assert.strictEqual(report.converged, false);
 
             // New users should get random assignment
             const assignments = new Set();
@@ -973,7 +970,7 @@ describe('Xperiment - A/B Testing Library', function () {
             }
 
             // Should have both cases assigned (random distribution)
-            expect(assignments.size).to.equal(2);
+            assert.strictEqual(assignments.size, 2);
         });
 
         it('should handle convergenceThreshold of 0 (no convergence)', async function () {
@@ -989,13 +986,13 @@ describe('Xperiment - A/B Testing Library', function () {
             }
 
             const report = await Xperiment.report('no-conv-test');
-            expect(report.effectiveness).to.equal(100);
-            expect(report.converged).to.be.false; // threshold is 0, so no convergence
+            assert.strictEqual(report.effectiveness, 100);
+            assert.strictEqual(report.converged, false); // threshold is 0, so no convergence
 
             // Should still assign randomly
             const exp = await Xperiment.get('new-user', 'no-conv-test');
             const assigned = await exp.case();
-            expect(assigned).to.be.oneOf(['a', 'b']);
+            assert.ok(['a', 'b'].includes(assigned));
         });
 
         it('should not converge without threshold set', async function () {
@@ -1009,9 +1006,9 @@ describe('Xperiment - A/B Testing Library', function () {
             }
 
             const report = await Xperiment.report('no-threshold-test');
-            expect(report.effectiveness).to.equal(100);
-            expect(report.converged).to.be.false; // No threshold set
-            expect(report.convergenceThreshold).to.be.null;
+            assert.strictEqual(report.effectiveness, 100);
+            assert.strictEqual(report.converged, false); // No threshold set
+            assert.strictEqual(report.convergenceThreshold, null);
         });
 
         it('should return null convergenceThreshold in report when not set', async function () {
@@ -1019,8 +1016,8 @@ describe('Xperiment - A/B Testing Library', function () {
 
             const report = await Xperiment.report('null-threshold-test');
 
-            expect(report.convergenceThreshold).to.be.null;
-            expect(report.converged).to.be.false;
+            assert.strictEqual(report.convergenceThreshold, null);
+            assert.strictEqual(report.converged, false);
         });
 
         it('should work with score() method for convergence calculation', async function () {
@@ -1043,8 +1040,8 @@ describe('Xperiment - A/B Testing Library', function () {
             const report = await Xperiment.report('conv-score-test');
 
             // Both have 23 users (75% of 30), effectiveness = 75%
-            expect(report.effectiveness).to.be.at.least(75);
-            expect(report.converged).to.be.true;
+            assert.ok(report.effectiveness >= 75);
+            assert.strictEqual(report.converged, true);
         });
     });
 });
